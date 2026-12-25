@@ -1,7 +1,8 @@
 import { useRef, useState, type FormEvent } from 'react';
 import { AccountLabelMask } from '../components/AccountLabelMask';
-import { ConfirmTransferDialog } from '../components/ConfirmTransferDialog';
+import { BankConfirmDialog } from '../components/BankConfirmDialog';
 import { EbirrLoaderOverlay } from '../components/EbirrLoader';
+import { EbirrStatusModal, type EbirrStatusVariant } from '../components/EbirrStatusModal';
 import {
   ButtonLabelMask,
   HeaderTitleMask,
@@ -103,6 +104,7 @@ interface FloatingFieldProps {
   inputRect: SliceRect;
   type?: 'text' | 'tel';
   inputMode?: 'text' | 'numeric' | 'decimal';
+  error?: string | null;
 }
 
 function FloatingField({
@@ -114,9 +116,12 @@ function FloatingField({
   inputRect,
   type = 'text',
   inputMode = 'text',
+  error,
 }: FloatingFieldProps) {
   const [focused, setFocused] = useState(false);
   const showFloating = focused || value.length > 0;
+  const hasError = Boolean(error);
+  const underlineColor = hasError ? '#dc3516' : focused ? '#3fa151' : undefined;
 
   return (
     <>
@@ -132,7 +137,7 @@ function FloatingField({
           className="pointer-events-none flex items-center whitespace-nowrap font-normal leading-none"
           style={{
             ...toSliceRectStyle(labelRect, NATURAL_W, FORM_SLICE_TOP, FORM_SLICE_HEIGHT),
-            color: focused ? '#3fa151' : '#969696',
+            color: hasError ? '#dc3516' : focused ? '#3fa151' : '#969696',
             fontSize: uCalc(2.7),
           }}
         >
@@ -152,11 +157,42 @@ function FloatingField({
         style={{
           ...toSliceRectStyle(inputRect, NATURAL_W, FORM_SLICE_TOP, FORM_SLICE_HEIGHT),
           color: '#111111',
-          caretColor: '#3fa151',
+          caretColor: hasError ? '#dc3516' : '#3fa151',
           fontSize: uCalc(3.8),
           lineHeight: 1.2,
         }}
       />
+      {underlineColor && (
+        <div
+          className="pointer-events-none"
+          style={{
+            ...toSliceRectStyle(
+              { x: coverRect.x, y: inputRect.y + inputRect.h + 1, w: coverRect.w, h: 3 },
+              NATURAL_W,
+              FORM_SLICE_TOP,
+              FORM_SLICE_HEIGHT,
+            ),
+            backgroundColor: underlineColor,
+          }}
+        />
+      )}
+      {hasError && (
+        <span
+          className="pointer-events-none flex items-center whitespace-nowrap font-bold leading-none"
+          style={{
+            ...toSliceRectStyle(
+              { x: inputRect.x, y: inputRect.y + inputRect.h + 14, w: inputRect.w, h: 28 },
+              NATURAL_W,
+              FORM_SLICE_TOP,
+              FORM_SLICE_HEIGHT,
+            ),
+            color: '#dc3516',
+            fontSize: uCalc(2.55),
+          }}
+        >
+          {error}
+        </span>
+      )}
     </>
   );
 }
@@ -190,11 +226,18 @@ export function TransferOtherBanksScreen({
   const [beneficiaryName, setBeneficiaryName] = useState('');
   const [amount, setAmount] = useState('');
   const [description, setDescription] = useState('');
+  const [descError, setDescError] = useState(false);
   const [showConfirm, setShowConfirm] = useState(false);
   const [isSending, setIsSending] = useState(false);
+  const [statusModal, setStatusModal] = useState<{
+    variant: EbirrStatusVariant;
+    message: string;
+  } | null>(null);
   const [toast, setToast] = useState<string | null>(null);
   const toastTimerRef = useRef<number | null>(null);
   const sendTimerRef = useRef<number | null>(null);
+
+  const isOffline = () => typeof navigator !== 'undefined' && !navigator.onLine;
 
   const triggerToast = (message: string) => {
     setToast(message);
@@ -208,6 +251,10 @@ export function TransferOtherBanksScreen({
   };
 
   const handleVerify = () => {
+    if (isOffline()) {
+      setStatusModal({ variant: 'error', message: t.serverErrorMsg });
+      return;
+    }
     const query = accountNumber.trim();
     if (!query) {
       triggerToast(t.beneficiaryAccountNumber);
@@ -234,6 +281,10 @@ export function TransferOtherBanksScreen({
     if (e) {
       e.preventDefault();
     }
+    if (isOffline()) {
+      setStatusModal({ variant: 'error', message: t.serverErrorMsg });
+      return;
+    }
     if (!accountNumber.trim()) {
       triggerToast(t.beneficiaryAccountNumber);
       return;
@@ -242,11 +293,26 @@ export function TransferOtherBanksScreen({
       triggerToast(t.enterAmount);
       return;
     }
+    const hasDesc = description.trim().length > 0;
+    if (!hasDesc) {
+      setDescError(true);
+      return;
+    }
+    setDescError(false);
+    const numAmount = parseFloat(amount.trim());
+    if (!Number.isFinite(numAmount) || numAmount <= 5) {
+      setStatusModal({ variant: 'alert', message: t.minAmountAlert });
+      return;
+    }
     setShowConfirm(true);
   };
 
   const handleConfirmSend = () => {
     setShowConfirm(false);
+    if (isOffline()) {
+      setStatusModal({ variant: 'error', message: t.serverErrorMsg });
+      return;
+    }
     setIsSending(true);
     const payload: OtherBankTransferPayload = {
       account: selectedAccount,
@@ -267,6 +333,7 @@ export function TransferOtherBanksScreen({
       } else {
         setAmount('');
         setDescription('');
+        setDescError(false);
         triggerToast(t.submitted);
       }
     }, 1100);
@@ -462,10 +529,16 @@ export function TransferOtherBanksScreen({
           <FloatingField
             label={t.description}
             value={description}
-            onChange={setDescription}
+            onChange={(val) => {
+              setDescription(val);
+              if (descError && val.trim().length > 0) {
+                setDescError(false);
+              }
+            }}
             coverRect={{ x: 26, y: 886, w: 666, h: 63 }}
             labelRect={{ x: 28, y: 884, w: 320, h: 24 }}
             inputRect={{ x: 28, y: 910, w: 662, h: 39 }}
+            error={descError ? t.fieldRequired : null}
           />
 
           {/* Submit button */}
@@ -588,13 +661,22 @@ export function TransferOtherBanksScreen({
         </>
       )}
 
-      <ConfirmTransferDialog
+      <BankConfirmDialog
         visible={showConfirm}
         currency={displayCurrency}
         amount={amount.trim()}
-        receiver={displayReceiver}
+        receiverName={displayReceiver}
+        accountNumber={accountNumber.trim()}
+        bankName={selectedBank}
         onCancel={() => setShowConfirm(false)}
         onConfirm={handleConfirmSend}
+      />
+
+      <EbirrStatusModal
+        visible={Boolean(statusModal)}
+        variant={statusModal?.variant ?? 'alert'}
+        message={statusModal?.message ?? ''}
+        onClose={() => setStatusModal(null)}
       />
 
       <EbirrLoaderOverlay visible={isSending} />

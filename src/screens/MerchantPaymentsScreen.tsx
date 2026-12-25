@@ -2,6 +2,7 @@ import { useRef, useState, type FormEvent } from 'react';
 import { AccountLabelMask } from '../components/AccountLabelMask';
 import { ConfirmTransferDialog } from '../components/ConfirmTransferDialog';
 import { EbirrLoaderOverlay } from '../components/EbirrLoader';
+import { EbirrStatusModal } from '../components/EbirrStatusModal';
 import {
   ButtonLabelMask,
   HeaderTitleMask,
@@ -122,9 +123,12 @@ export function MerchantPaymentsScreen({
   const [tipAmount, setTipAmount] = useState('');
   const [showConfirm, setShowConfirm] = useState(false);
   const [isSending, setIsSending] = useState(false);
+  const [serverError, setServerError] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
   const toastTimerRef = useRef<number | null>(null);
   const sendTimerRef = useRef<number | null>(null);
+
+  const isOffline = () => typeof navigator !== 'undefined' && !navigator.onLine;
 
   const triggerToast = (msg: string) => {
     setToast(msg);
@@ -136,6 +140,10 @@ export function MerchantPaymentsScreen({
   };
 
   const handleVerify = () => {
+    if (isOffline()) {
+      setServerError(true);
+      return;
+    }
     const query = merchantId.trim();
     if (!query) {
       triggerToast(t.merchantId);
@@ -158,6 +166,10 @@ export function MerchantPaymentsScreen({
 
   const handleSubmit = (e?: FormEvent) => {
     if (e) e.preventDefault();
+    if (isOffline()) {
+      setServerError(true);
+      return;
+    }
     if (!merchantId.trim()) {
       triggerToast(t.merchantId);
       return;
@@ -171,6 +183,10 @@ export function MerchantPaymentsScreen({
 
   const handleConfirmSend = () => {
     setShowConfirm(false);
+    if (isOffline()) {
+      setServerError(true);
+      return;
+    }
     setIsSending(true);
     if (sendTimerRef.current !== null) window.clearTimeout(sendTimerRef.current);
     sendTimerRef.current = window.setTimeout(() => {
@@ -400,6 +416,13 @@ export function MerchantPaymentsScreen({
       />
 
       <EbirrLoaderOverlay visible={isSending} />
+
+      <EbirrStatusModal
+        visible={serverError}
+        variant="error"
+        message={t.serverErrorMsg}
+        onClose={() => setServerError(false)}
+      />
 
       {toast && (
         <div

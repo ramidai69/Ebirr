@@ -280,6 +280,12 @@ export interface TranslationDict {
   notificationSettings: string;
   referralBalance: string;
   leftLabel: string;
+  minAmountAlert: string;
+  fieldRequired: string;
+  serverErrorMsg: string;
+  confirmationTitle: string;
+  bankFeeChargeLine: string;
+  bankFeeConfirmLine: string;
 }
 
 const ENGLISH: TranslationDict = {
@@ -521,6 +527,14 @@ const ENGLISH: TranslationDict = {
   notificationSettings: 'Notification Settings',
   referralBalance: 'Referral Balance',
   leftLabel: 'Left',
+  minAmountAlert: 'Receiver transaction amount must be greater than 5',
+  fieldRequired: 'This field is required',
+  serverErrorMsg: 'Something went wrong with the server. Please contact support center.',
+  confirmationTitle: 'Confirmation',
+  bankFeeChargeLine:
+    'The charge for {currency}{amount} is {currency}{charge} with VAT PLUS 5% Disaster Risk  Management Commission: {currency}{drmc}',
+  bankFeeConfirmLine:
+    'Are you sure to Transfer {currency}{amount} to {receiver} ({account}) on {bank}?',
 };
 
 const AMHARIC: TranslationDict = {
@@ -762,6 +776,14 @@ const AMHARIC: TranslationDict = {
   notificationSettings: 'የማሳወቂያ ቅንብሮች',
   referralBalance: 'የግብዣ ቀሪ ሂሳብ',
   leftLabel: 'የቀረ',
+  minAmountAlert: 'የተቀባይ የግብይት መጠን ከ 5 መብለጥ አለበት',
+  fieldRequired: 'ይህ መስክ ያስፈልጋል',
+  serverErrorMsg: 'ከሰርቨር ጋር ችግር አጋጥሟል። እባክዎ የድጋፍ ማዕከልን ያነጋግሩ።',
+  confirmationTitle: 'ማረጋገጫ',
+  bankFeeChargeLine:
+    'ለ {currency}{amount} ክፍያው ከቫት ጋር {currency}{charge} ሲሆን 5% የአደጋ ስጋት አመራር ኮሚሽን: {currency}{drmc}',
+  bankFeeConfirmLine:
+    '{currency}{amount} ወደ {receiver} ({account}) በ {bank} ለማስተላለፍ እርግጠኛ ነዎት?',
 };
 
 const AFAAN_OROMO: TranslationDict = {
@@ -1003,6 +1025,14 @@ const AFAAN_OROMO: TranslationDict = {
   notificationSettings: 'Sajoo Beeksisa',
   referralBalance: 'Balansii Afeerraa',
   leftLabel: 'Hafe',
+  minAmountAlert: 'Hangi daddabarsa fudhataa 5 irra caaluu qaba',
+  fieldRequired: 'Kun guutamuu qaba',
+  serverErrorMsg: 'Sarvara irratti rakkoon uumameera. Maaloo giddugala deeggarsaa qunnamaa.',
+  confirmationTitle: 'Mirkaneessa',
+  bankFeeChargeLine:
+    'Kaffaltiin {currency}{amount} VAT dabalatee {currency}{charge} fi 5% DRMC: {currency}{drmc}',
+  bankFeeConfirmLine:
+    '{currency}{amount} gara {receiver} ({account}) baankii {bank} irratti erguuf mirkanaaʼaa dhaa?',
 };
 
 const SOMALI: TranslationDict = {
@@ -1244,6 +1274,14 @@ const SOMALI: TranslationDict = {
   notificationSettings: 'Dejinta Ogeysiisyada',
   referralBalance: 'Haraaga Martiqaadka',
   leftLabel: 'Haray',
+  minAmountAlert: 'Qaddarka macaamilka qaatahu waa inuu ka badan yahay 5',
+  fieldRequired: 'Goobtan waa loo baahan yahay',
+  serverErrorMsg: 'Khalad ayaa ka dhacay serfarka. Fadlan la xiriir xarunta taageerada.',
+  confirmationTitle: 'Xaqiijin',
+  bankFeeChargeLine:
+    'Khidmadda {currency}{amount} waa {currency}{charge} oo ay ku jirto VAT iyo 5% DRMC: {currency}{drmc}',
+  bankFeeConfirmLine:
+    'Ma hubtaa inaad {currency}{amount} u wareejiso {receiver} ({account}) bangiga {bank}?',
 };
 
 const DICTIONARIES: Record<AppLanguage, TranslationDict> = {

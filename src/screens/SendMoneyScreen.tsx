@@ -2,6 +2,7 @@ import { useRef, useState, type FormEvent } from 'react';
 import { AccountLabelMask } from '../components/AccountLabelMask';
 import { ConfirmTransferDialog } from '../components/ConfirmTransferDialog';
 import { EbirrLoaderOverlay } from '../components/EbirrLoader';
+import { EbirrStatusModal } from '../components/EbirrStatusModal';
 import {
   ButtonLabelMask,
   HeaderTitleMask,
@@ -134,9 +135,12 @@ export function SendMoneyScreen({
   const [description, setDescription] = useState('');
   const [showConfirm, setShowConfirm] = useState(false);
   const [isSending, setIsSending] = useState(false);
+  const [serverError, setServerError] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
   const toastTimerRef = useRef<number | null>(null);
   const sendTimerRef = useRef<number | null>(null);
+
+  const isOffline = () => typeof navigator !== 'undefined' && !navigator.onLine;
 
   const triggerToast = (message: string) => {
     setToast(message);
@@ -150,6 +154,10 @@ export function SendMoneyScreen({
   };
 
   const handleVerifyReceiver = () => {
+    if (isOffline()) {
+      setServerError(true);
+      return;
+    }
     const query = receiverMobile.trim();
     if (!query) {
       triggerToast(t.receiverMobile);
@@ -176,6 +184,10 @@ export function SendMoneyScreen({
     if (e) {
       e.preventDefault();
     }
+    if (isOffline()) {
+      setServerError(true);
+      return;
+    }
     if (!receiverMobile.trim()) {
       triggerToast(t.receiverMobile);
       return;
@@ -189,6 +201,10 @@ export function SendMoneyScreen({
 
   const handleConfirmSend = () => {
     setShowConfirm(false);
+    if (isOffline()) {
+      setServerError(true);
+      return;
+    }
     setIsSending(true);
     const payload: SendMoneyPayload = {
       account: selectedAccount,
@@ -446,6 +462,13 @@ export function SendMoneyScreen({
 
       {/* Authentic Ebirr blue orbiting dots loader */}
       <EbirrLoaderOverlay visible={isSending} />
+
+      <EbirrStatusModal
+        visible={serverError}
+        variant="error"
+        message={t.serverErrorMsg}
+        onClose={() => setServerError(false)}
+      />
 
       {/* Subtle in-app toast with solid/rgba fallback */}
       {toast && (

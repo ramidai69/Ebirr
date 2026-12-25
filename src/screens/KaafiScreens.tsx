@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { ConfirmTransferDialog } from '../components/ConfirmTransferDialog';
+import { BankConfirmDialog } from '../components/BankConfirmDialog';
 import { EbirrLoaderOverlay } from '../components/EbirrLoader';
+import { EbirrStatusModal, type EbirrStatusVariant } from '../components/EbirrStatusModal';
 import { uCalc } from '../components/PngSlice';
 import { useLanguage, type TranslationDict } from '../context/LanguageContext';
 import { useUserProfile } from '../context/UserProfileContext';
@@ -586,63 +587,13 @@ function KaafiErrorModal({
   message: string;
   onClose: () => void;
 }) {
-  const { t } = useLanguage();
-  if (!visible) return null;
   return (
-    <div
-      className="absolute inset-0 flex items-center justify-center px-6"
-      style={{ zIndex: 95, backgroundColor: 'rgba(0, 0, 0, 0.45)' }}
-    >
-      <div
-        className="w-full overflow-hidden rounded-xl bg-white text-center"
-        style={{ boxShadow: '0 10px 28px rgba(0, 0, 0, 0.3)' }}
-      >
-        <div
-          className="flex items-center px-4"
-          style={{ height: uCalc(12), backgroundColor: '#f81131' }}
-        >
-          <span
-            className="flex items-center justify-center rounded-full bg-white font-black"
-            style={{
-              width: uCalc(7.2),
-              height: uCalc(7.2),
-              color: '#f81131',
-              fontSize: uCalc(4.4),
-            }}
-          >
-            e
-          </span>
-        </div>
-        <div style={{ padding: `${uCalc(5)} ${uCalc(5)} ${uCalc(5.5)}` }}>
-          <div className="font-bold" style={{ color: '#f81131', fontSize: uCalc(5.2) }}>
-            {t.errorTitle}
-          </div>
-          <p
-            className="m-0 font-medium"
-            style={{
-              marginTop: uCalc(2.5),
-              color: '#222222',
-              fontSize: uCalc(3.45),
-              lineHeight: 1.4,
-            }}
-          >
-            {message}
-          </p>
-          <button
-            type="button"
-            onClick={onClose}
-            className="mt-5 w-full cursor-pointer rounded-lg border-0 font-bold text-white active:opacity-85 focus:outline-none"
-            style={{
-              height: uCalc(10.8),
-              backgroundColor: KAAFI_BLUE,
-              fontSize: uCalc(3.55),
-            }}
-          >
-            {t.ok}
-          </button>
-        </div>
-      </div>
-    </div>
+    <EbirrStatusModal
+      visible={visible}
+      variant="error"
+      message={message}
+      onClose={onClose}
+    />
   );
 }
 
@@ -654,6 +605,10 @@ export function BankBalanceQueryScreen({ onBack }: { onBack: () => void }) {
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   const handleSubmit = () => {
+    if (typeof navigator !== 'undefined' && !navigator.onLine) {
+      setErrorMsg(t.serverErrorMsg);
+      return;
+    }
     setLoading(true);
     window.setTimeout(() => {
       setLoading(false);
@@ -698,8 +653,17 @@ function KaafiBankTransferScreen({
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   const handleSubmit = () => {
+    if (typeof navigator !== 'undefined' && !navigator.onLine) {
+      setErrorMsg(t.serverErrorMsg);
+      return;
+    }
     if (!amount.trim()) {
       setErrorMsg(t.enterAmount);
+      return;
+    }
+    const numAmount = parseFloat(amount.trim());
+    if (!Number.isFinite(numAmount) || numAmount <= 5) {
+      setErrorMsg(t.minAmountAlert);
       return;
     }
     setLoading(true);
@@ -783,6 +747,10 @@ export function BankMiniStatementScreen({ onBack }: { onBack: () => void }) {
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   const handleSubmit = () => {
+    if (typeof navigator !== 'undefined' && !navigator.onLine) {
+      setErrorMsg(t.serverErrorMsg);
+      return;
+    }
     setLoading(true);
     window.setTimeout(() => {
       setLoading(false);
@@ -846,12 +814,22 @@ export function Ac2AcTransferScreen({ onBack }: { onBack: () => void }) {
   const [sourceAccount, setSourceAccount] = useState('No account');
   const [amount, setAmount] = useState('');
   const [description, setDescription] = useState('');
+  const [descError, setDescError] = useState(false);
   const [saveBeneficiary, setSaveBeneficiary] = useState(false);
   const [showConfirm, setShowConfirm] = useState(false);
   const [loading, setLoading] = useState(false);
-  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [statusModal, setStatusModal] = useState<{
+    variant: EbirrStatusVariant;
+    message: string;
+  } | null>(null);
+
+  const isOffline = () => typeof navigator !== 'undefined' && !navigator.onLine;
 
   const handleVerify = () => {
+    if (isOffline()) {
+      setStatusModal({ variant: 'error', message: t.serverErrorMsg });
+      return;
+    }
     const acct = verifyAccount.trim();
     if (!acct) {
       showToast(t.beneficiaryAccountNumber);
@@ -879,24 +857,44 @@ export function Ac2AcTransferScreen({ onBack }: { onBack: () => void }) {
   };
 
   const handleSubmit = () => {
+    if (isOffline()) {
+      setStatusModal({ variant: 'error', message: t.serverErrorMsg });
+      return;
+    }
     const finalAcct = beneficiaryAccount.trim() || verifyAccount.trim();
     if (!finalAcct) {
-      setErrorMsg(t.beneficiaryAccountNumber);
+      setStatusModal({ variant: 'error', message: t.beneficiaryAccountNumber });
       return;
     }
     if (!amount.trim()) {
-      setErrorMsg(t.enterAmount);
+      setStatusModal({ variant: 'error', message: t.enterAmount });
+      return;
+    }
+    if (!description.trim()) {
+      setDescError(true);
+      return;
+    }
+    setDescError(false);
+    const numAmount = parseFloat(amount.trim());
+    if (!Number.isFinite(numAmount) || numAmount <= 5) {
+      setStatusModal({ variant: 'alert', message: t.minAmountAlert });
       return;
     }
     setShowConfirm(true);
   };
 
   const handleConfirmSend = () => {
+    if (isOffline()) {
+      setShowConfirm(false);
+      setStatusModal({ variant: 'error', message: t.serverErrorMsg });
+      return;
+    }
     const finalAcct = beneficiaryAccount.trim() || verifyAccount.trim();
     setShowConfirm(false);
     setLoading(true);
     window.setTimeout(() => {
       setLoading(false);
+      setDescError(false);
       if (saveBeneficiary && beneficiaryName.trim()) {
         const exists = beneficiaries.some(
           (b) => b.account.toLowerCase() === finalAcct.toLowerCase(),
@@ -1167,19 +1165,48 @@ export function Ac2AcTransferScreen({ onBack }: { onBack: () => void }) {
 
           {/* Description */}
           <div style={{ marginTop: uCalc(9.2) }}>
+            {descError && (
+              <div
+                className="font-normal"
+                style={{
+                  color: '#dc3516',
+                  fontSize: uCalc(2.7),
+                  marginBottom: uCalc(0.6),
+                }}
+              >
+                {t.description}
+              </div>
+            )}
             <input
               type="text"
               value={description}
-              onChange={(e) => setDescription(e.target.value)}
+              onChange={(e) => {
+                setDescription(e.target.value);
+                if (descError && e.target.value.trim().length > 0) {
+                  setDescError(false);
+                }
+              }}
               placeholder={t.description}
               className="w-full border-0 bg-transparent outline-none"
               style={{
-                borderBottom: `1.5px solid ${KAAFI_GREEN}`,
+                borderBottom: `1.5px solid ${descError ? '#dc3516' : KAAFI_GREEN}`,
                 paddingBottom: uCalc(2.1),
                 color: '#111111',
                 fontSize: uCalc(3.8),
               }}
             />
+            {descError && (
+              <div
+                className="font-bold"
+                style={{
+                  marginTop: uCalc(1.1),
+                  color: '#dc3516',
+                  fontSize: uCalc(2.6),
+                }}
+              >
+                {t.fieldRequired}
+              </div>
+            )}
           </div>
 
           {/* save beneficiary checkbox */}
@@ -1204,19 +1231,22 @@ export function Ac2AcTransferScreen({ onBack }: { onBack: () => void }) {
         </div>
       )}
 
-      <ConfirmTransferDialog
+      <BankConfirmDialog
         visible={showConfirm}
         currency={displayCurrency}
         amount={amount.trim()}
-        receiver={displayReceiver}
+        receiverName={displayReceiver}
+        accountNumber={beneficiaryAccount.trim() || verifyAccount.trim()}
+        bankName={bank}
         onCancel={() => setShowConfirm(false)}
         onConfirm={handleConfirmSend}
       />
       <EbirrLoaderOverlay visible={loading} />
-      <KaafiErrorModal
-        visible={Boolean(errorMsg)}
-        message={errorMsg ?? ''}
-        onClose={() => setErrorMsg(null)}
+      <EbirrStatusModal
+        visible={Boolean(statusModal)}
+        variant={statusModal?.variant ?? 'alert'}
+        message={statusModal?.message ?? ''}
+        onClose={() => setStatusModal(null)}
       />
       <ToastOverlay message={toast} />
     </div>

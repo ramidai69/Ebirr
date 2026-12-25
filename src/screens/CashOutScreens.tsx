@@ -2,6 +2,7 @@ import { useRef, useState, type FormEvent } from 'react';
 import { AccountLabelMask } from '../components/AccountLabelMask';
 import { ConfirmTransferDialog } from '../components/ConfirmTransferDialog';
 import { EbirrLoaderOverlay } from '../components/EbirrLoader';
+import { EbirrStatusModal } from '../components/EbirrStatusModal';
 import {
   ButtonLabelMask,
   HeaderTitleMask,
@@ -227,9 +228,12 @@ export function CashOutAgentScreen({ onBack, onScanPay }: CashOutAgentScreenProp
   const [amount, setAmount] = useState('');
   const [showConfirm, setShowConfirm] = useState(false);
   const [isSending, setIsSending] = useState(false);
+  const [serverError, setServerError] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
   const toastTimerRef = useRef<number | null>(null);
   const sendTimerRef = useRef<number | null>(null);
+
+  const isOffline = () => typeof navigator !== 'undefined' && !navigator.onLine;
 
   const triggerToast = (message: string) => {
     setToast(message);
@@ -243,6 +247,10 @@ export function CashOutAgentScreen({ onBack, onScanPay }: CashOutAgentScreenProp
   };
 
   const handleVerify = () => {
+    if (isOffline()) {
+      setServerError(true);
+      return;
+    }
     const query = agentId.trim();
     if (!query) {
       triggerToast(t.agentId);
@@ -267,6 +275,10 @@ export function CashOutAgentScreen({ onBack, onScanPay }: CashOutAgentScreenProp
 
   const handleSubmit = (e?: FormEvent) => {
     if (e) e.preventDefault();
+    if (isOffline()) {
+      setServerError(true);
+      return;
+    }
     if (!agentId.trim()) {
       triggerToast(t.agentId);
       return;
@@ -280,6 +292,10 @@ export function CashOutAgentScreen({ onBack, onScanPay }: CashOutAgentScreenProp
 
   const handleConfirmSend = () => {
     setShowConfirm(false);
+    if (isOffline()) {
+      setServerError(true);
+      return;
+    }
     setIsSending(true);
     if (sendTimerRef.current !== null) {
       window.clearTimeout(sendTimerRef.current);
@@ -497,6 +513,13 @@ export function CashOutAgentScreen({ onBack, onScanPay }: CashOutAgentScreenProp
 
       <EbirrLoaderOverlay visible={isSending} />
 
+      <EbirrStatusModal
+        visible={serverError}
+        variant="error"
+        message={t.serverErrorMsg}
+        onClose={() => setServerError(false)}
+      />
+
       {toast && (
         <div
           className="pointer-events-none absolute inset-x-0 flex justify-center"
@@ -539,6 +562,7 @@ export function CashOutAtmScreen({ onBack }: CashOutAtmScreenProps) {
   const [selectedBank, setSelectedBank] = useState<string>(ATM_BANKS[0]);
   const [bankOpen, setBankOpen] = useState(false);
   const [amount, setAmount] = useState('');
+  const [serverError, setServerError] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
   const toastTimerRef = useRef<number | null>(null);
 
@@ -555,6 +579,10 @@ export function CashOutAtmScreen({ onBack }: CashOutAtmScreenProps) {
 
   const handleWithdraw = (e?: FormEvent) => {
     if (e) e.preventDefault();
+    if (typeof navigator !== 'undefined' && !navigator.onLine) {
+      setServerError(true);
+      return;
+    }
     if (!amount.trim()) {
       triggerToast(t.enterAmount);
       return;
@@ -732,6 +760,13 @@ export function CashOutAtmScreen({ onBack }: CashOutAtmScreenProps) {
           )}
         </PngSlice>
       </div>
+
+      <EbirrStatusModal
+        visible={serverError}
+        variant="error"
+        message={t.serverErrorMsg}
+        onClose={() => setServerError(false)}
+      />
 
       {toast && (
         <div

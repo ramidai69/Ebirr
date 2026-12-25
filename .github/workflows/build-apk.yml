@@ -103,12 +103,24 @@ jobs:
               f.write(extra_rules)
 
           # 5. Remove unnecessary splash PNGs from res/drawable-* to reduce APK size
+          #    and replace any @drawable/splash XML references to avoid resource linking errors
           res_dir = "android/app/src/main/res"
+          for root, dirs, files in os.walk(res_dir):
+              for fname in files:
+                  fpath = os.path.join(root, fname)
+                  if fname.endswith(".xml"):
+                      with open(fpath, "r", encoding="utf-8") as f:
+                          content = f.read()
+                      if "@drawable/splash" in content:
+                          updated = content.replace("@drawable/splash", "@android:color/white")
+                          with open(fpath, "w", encoding="utf-8") as f:
+                              f.write(updated)
           for entry in os.listdir(res_dir):
               if entry.startswith("drawable") and os.path.isdir(os.path.join(res_dir, entry)):
-                  splash_file = os.path.join(res_dir, entry, "splash.png")
-                  if os.path.exists(splash_file):
-                      os.remove(splash_file)
+                  for splash_name in ("splash.png", "splash.xml"):
+                      splash_file = os.path.join(res_dir, entry, splash_name)
+                      if os.path.exists(splash_file):
+                          os.remove(splash_file)
           PY
 
           # Apply cleanly cropped Ebirr splash app icon & adaptive foreground across all Android densities
