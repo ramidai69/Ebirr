@@ -47,7 +47,7 @@ jobs:
           python3 - <<'PY'
           import os, re, shutil
 
-          # 1. Lock portrait orientation in AndroidManifest.xml
+          # 1. Lock portrait orientation & bypass launch splash theme in AndroidManifest.xml
           manifest_path = "android/app/src/main/AndroidManifest.xml"
           with open(manifest_path, "r", encoding="utf-8") as f:
               manifest = f.read()
@@ -58,23 +58,70 @@ jobs:
                   manifest,
                   count=1,
               )
+          manifest = manifest.replace(
+              'android:theme="@style/AppTheme.NoActionBarLaunch"',
+              'android:theme="@style/AppTheme.NoActionBar"',
+          )
           with open(manifest_path, "w", encoding="utf-8") as f:
               f.write(manifest)
 
-          # 2. Match status bar green (#3fa151) & light nav bar in styles.xml
+          # 2. White window background (no extra green splash), green status bar (#3fa151), white nav bar
           styles_path = "android/app/src/main/res/values/styles.xml"
-          with open(styles_path, "r", encoding="utf-8") as f:
-              styles = f.read()
-          if "android:statusBarColor" not in styles:
-              styles = styles.replace(
-                  "</style>",
-                  '    <item name="android:statusBarColor">#3fa151</item>\n'
-                  '    <item name="android:navigationBarColor">#ffffff</item>\n'
-                  '</style>',
-                  1,
-              )
+          base_styles = (
+              '<?xml version="1.0" encoding="utf-8"?>\n'
+              '<resources>\n'
+              '    <style name="AppTheme" parent="Theme.AppCompat.Light.DarkActionBar">\n'
+              '        <item name="colorPrimary">#3fa151</item>\n'
+              '        <item name="colorPrimaryDark">#3fa151</item>\n'
+              '        <item name="colorAccent">#3fa151</item>\n'
+              '        <item name="android:windowBackground">@android:color/white</item>\n'
+              '        <item name="android:statusBarColor">#3fa151</item>\n'
+              '        <item name="android:navigationBarColor">#ffffff</item>\n'
+              '    </style>\n'
+              '    <style name="AppTheme.NoActionBar" parent="Theme.AppCompat.DayNight.NoActionBar">\n'
+              '        <item name="windowActionBar">false</item>\n'
+              '        <item name="windowNoTitle">true</item>\n'
+              '        <item name="android:windowBackground">@android:color/white</item>\n'
+              '        <item name="android:statusBarColor">#3fa151</item>\n'
+              '        <item name="android:navigationBarColor">#ffffff</item>\n'
+              '    </style>\n'
+              '    <style name="AppTheme.NoActionBarLaunch" parent="Theme.SplashScreen">\n'
+              '        <item name="android:background">@android:color/white</item>\n'
+              '        <item name="android:windowBackground">@android:color/white</item>\n'
+              '        <item name="android:statusBarColor">#3fa151</item>\n'
+              '        <item name="android:navigationBarColor">#ffffff</item>\n'
+              '    </style>\n'
+              '</resources>\n'
+          )
           with open(styles_path, "w", encoding="utf-8") as f:
-              f.write(styles)
+              f.write(base_styles)
+
+          # 2b. Android 12+ (API 31+) clean white splash with transparent icon (no green full-screen splash)
+          v31_dir = "android/app/src/main/res/values-v31"
+          os.makedirs(v31_dir, exist_ok=True)
+          v31_styles = (
+              '<?xml version="1.0" encoding="utf-8"?>\n'
+              '<resources>\n'
+              '    <style name="AppTheme.NoActionBar" parent="Theme.AppCompat.DayNight.NoActionBar">\n'
+              '        <item name="windowActionBar">false</item>\n'
+              '        <item name="windowNoTitle">true</item>\n'
+              '        <item name="android:windowBackground">@android:color/white</item>\n'
+              '        <item name="android:windowSplashScreenBackground">@android:color/white</item>\n'
+              '        <item name="android:windowSplashScreenAnimatedIcon">@android:color/transparent</item>\n'
+              '        <item name="android:windowSplashScreenIconBackgroundColor">@android:color/transparent</item>\n'
+              '        <item name="android:statusBarColor">#3fa151</item>\n'
+              '        <item name="android:navigationBarColor">#ffffff</item>\n'
+              '    </style>\n'
+              '    <style name="AppTheme.NoActionBarLaunch" parent="AppTheme.NoActionBar">\n'
+              '        <item name="android:windowBackground">@android:color/white</item>\n'
+              '        <item name="android:windowSplashScreenBackground">@android:color/white</item>\n'
+              '        <item name="android:windowSplashScreenAnimatedIcon">@android:color/transparent</item>\n'
+              '        <item name="android:windowSplashScreenIconBackgroundColor">@android:color/transparent</item>\n'
+              '    </style>\n'
+              '</resources>\n'
+          )
+          with open(os.path.join(v31_dir, "styles.xml"), "w", encoding="utf-8") as f:
+              f.write(v31_styles)
 
           # 3. Enable R8 minification & resource shrinking for smallest APK
           gradle_path = "android/app/build.gradle"

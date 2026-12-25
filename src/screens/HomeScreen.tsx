@@ -547,9 +547,17 @@ export function HomeScreen({
             onSelect={(target) => onNavigateKaafi?.(target)}
           />
         )}
+        {/* Bottom scroll clearance so cards scroll cleanly above the floating PAY badge even on tall screens */}
+        <div
+          className="w-full shrink-0"
+          style={{
+            height: activeTab === 'ebirr' ? uCalc(19.5) : uCalc(6),
+            backgroundColor: '#ffffff',
+          }}
+        />
       </div>
 
-      {/* Fixed Floating PAY Circular Badge (shown on Ebirr tab, matches screenshot 161352) */}
+      {/* Fixed Floating PAY Circular Badge (shown on Ebirr tab, matches screenshots 192404/192409/192418) */}
       {activeTab === 'ebirr' && (
         <button
           type="button"
@@ -558,7 +566,7 @@ export function HomeScreen({
           className="absolute flex cursor-pointer items-center justify-center rounded-full border-0 bg-transparent p-0 transition-transform active:scale-95 active:opacity-85 focus:outline-none"
           style={{
             right: uCalc(5.07),
-            bottom: uCalc(23.89),
+            bottom: uCalc(20.6),
             width: uCalc(13.61),
             height: uCalc(13.61),
             zIndex: 8,

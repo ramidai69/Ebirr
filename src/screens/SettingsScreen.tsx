@@ -214,6 +214,11 @@ export function SettingsScreen({
             );
           })}
         </PngSlice>
+        {/* Subtle bottom scroll clearance so Settings scrolls smoothly on tall phones (matches 192421) */}
+        <div
+          className="w-full shrink-0"
+          style={{ height: uCalc(12), backgroundColor: '#ffffff' }}
+        />
       </div>
 
       {/* Generate QR Code floating popup menu (Screenshot_20261225-154415_Ebirr) */}

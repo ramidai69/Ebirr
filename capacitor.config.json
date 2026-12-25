@@ -3,7 +3,7 @@
   "appName": "Ebirr",
   "webDir": "dist",
   "android": {
-    "backgroundColor": "#3fa151",
+    "backgroundColor": "#ffffff",
     "allowMixedContent": false
   },
   "server": {
