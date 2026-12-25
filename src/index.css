@@ -1,0 +1,141 @@
+@import "tailwindcss";
+
+:root {
+  --stable-app-height: 100vh;
+  --stable-app-width: 100vw;
+  --app-frame-width: 100vw;
+  --app-u: 1vw;
+  --app-u: min(1vw, 4.6px);
+}
+
+html,
+body,
+#root {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: var(--stable-app-height, 100dvh);
+  overflow: hidden;
+  overscroll-behavior: none;
+  touch-action: manipulation;
+  -webkit-text-size-adjust: 100% !important;
+  text-size-adjust: 100% !important;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+}
+
+* {
+  box-sizing: border-box;
+  -webkit-text-size-adjust: 100% !important;
+  text-size-adjust: 100% !important;
+}
+
+button,
+input,
+textarea,
+select {
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+img {
+  image-rendering: auto;
+  -webkit-user-drag: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.app-viewport-shell {
+  width: 100vw;
+  height: var(--stable-app-height, 100dvh);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  overscroll-behavior: none;
+  background-color: #111111;
+}
+
+.app-portrait-frame {
+  position: relative;
+  width: var(--app-frame-width, 100vw);
+  height: var(--stable-app-height, 100dvh);
+  max-height: var(--stable-app-height, 100dvh);
+  overflow: hidden;
+  overscroll-behavior: none;
+  display: flex;
+  flex-direction: column;
+  background-color: #ffffff;
+  transform: translateZ(0);
+  backface-visibility: hidden;
+}
+
+@media (max-width: 520px) {
+  .app-viewport-shell {
+    background-color: #ffffff;
+  }
+
+  .app-portrait-frame {
+    width: 100vw;
+    max-width: 100vw;
+    height: var(--stable-app-height, 100dvh);
+  }
+}
+
+.app-scroll-region {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior-y: contain;
+  transform: translateZ(0);
+}
+
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+/* Authentic Ebirr double-comet orbiting blue dots loader */
+@keyframes ebirr-orbit-spin {
+  0% {
+    transform: rotate(0deg);
+  }
+  100% {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes ebirr-loader-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.ebirr-loader-backdrop {
+  animation: ebirr-loader-fade-in 90ms ease-out both;
+}
+
+.ebirr-orbit-arm {
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  animation: ebirr-orbit-spin 1.65s cubic-bezier(0.62, 0.06, 0.38, 0.94) infinite;
+  will-change: transform;
+}
+
+.ebirr-orbit-dot {
+  display: block;
+  border-radius: 9999px;
+  background-color: #1180e8;
+}

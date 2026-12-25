@@ -1,0 +1,6 @@
+{
+  "name": "Mobile Fintech Shell",
+  "description": "Edge-to-edge portrait mobile web app shell with aspect-safe PNG slicing and proportional scaling.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

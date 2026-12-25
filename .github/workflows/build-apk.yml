@@ -1,0 +1,204 @@
+name: Build Android Release APK
+
+on:
+  push:
+    branches: [main, master]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Setup Java JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+
+      - name: Install web dependencies
+        run: npm install --legacy-peer-deps
+
+      - name: Build production web app
+        run: npm run build
+
+      - name: Remove server-only files from dist if any
+        run: rm -rf dist/src/assets
+
+      - name: Install Capacitor 7 Android tooling
+        run: npm install --no-save --legacy-peer-deps @capacitor/core@7 @capacitor/cli@7 @capacitor/android@7
+
+      - name: Generate Android project
+        run: npx cap add android && npx cap sync android
+
+      - name: Configure portrait lock, status bar, app icons, and APK shrinking
+        run: |
+          python3 - <<'PY'
+          import os, re, shutil
+
+          # 1. Lock portrait orientation in AndroidManifest.xml
+          manifest_path = "android/app/src/main/AndroidManifest.xml"
+          with open(manifest_path, "r", encoding="utf-8") as f:
+              manifest = f.read()
+          if "android:screenOrientation=" not in manifest:
+              manifest = re.sub(
+                  r'(<activity\b[^>]*android:name="\.MainActivity")',
+                  r'\1\n            android:screenOrientation="portrait"',
+                  manifest,
+                  count=1,
+              )
+          with open(manifest_path, "w", encoding="utf-8") as f:
+              f.write(manifest)
+
+          # 2. Match status bar green (#3fa151) & light nav bar in styles.xml
+          styles_path = "android/app/src/main/res/values/styles.xml"
+          with open(styles_path, "r", encoding="utf-8") as f:
+              styles = f.read()
+          if "android:statusBarColor" not in styles:
+              styles = styles.replace(
+                  "</style>",
+                  '    <item name="android:statusBarColor">#3fa151</item>\n'
+                  '    <item name="android:navigationBarColor">#ffffff</item>\n'
+                  '</style>',
+                  1,
+              )
+          with open(styles_path, "w", encoding="utf-8") as f:
+              f.write(styles)
+
+          # 3. Enable R8 minification & resource shrinking for smallest APK
+          gradle_path = "android/app/build.gradle"
+          with open(gradle_path, "r", encoding="utf-8") as f:
+              gradle = f.read()
+          gradle = gradle.replace(
+              "minifyEnabled false",
+              "minifyEnabled true\n            shrinkResources true",
+          )
+          gradle = gradle.replace(
+              "proguard-android.txt",
+              "proguard-android-optimize.txt",
+          )
+          with open(gradle_path, "w", encoding="utf-8") as f:
+              f.write(gradle)
+
+          # 4. Keep Capacitor bridge classes safe during R8 shrinking
+          proguard_path = "android/app/proguard-rules.pro"
+          extra_rules = (
+              "\n-keep class com.getcapacitor.** { *; }\n"
+              "-keep @com.getcapacitor.annotation.CapacitorPlugin class * { *; }\n"
+              "-keepclassmembers class * { @android.webkit.JavascriptInterface <methods>; }\n"
+              "-dontwarn com.getcapacitor.**\n"
+          )
+          with open(proguard_path, "a", encoding="utf-8") as f:
+              f.write(extra_rules)
+
+          # 5. Remove unnecessary splash PNGs from res/drawable-* to reduce APK size
+          res_dir = "android/app/src/main/res"
+          for entry in os.listdir(res_dir):
+              if entry.startswith("drawable") and os.path.isdir(os.path.join(res_dir, entry)):
+                  splash_file = os.path.join(res_dir, entry, "splash.png")
+                  if os.path.exists(splash_file):
+                      os.remove(splash_file)
+          PY
+
+          # Apply cleanly cropped Ebirr splash app icon & adaptive foreground across all Android densities
+          python3 -m pip install --quiet pillow || true
+          python3 - <<'PY'
+          import os
+          icon_src = "public/assets/ebirr-app-icon.png"
+          fg_src = "public/assets/ebirr-app-icon-foreground.png"
+          res_dir = "android/app/src/main/res"
+          if os.path.exists(icon_src) and os.path.exists(fg_src):
+              try:
+                  from PIL import Image
+                  icon_img = Image.open(icon_src).convert("RGBA")
+                  fg_img = Image.open(fg_src).convert("RGBA")
+                  sizes = {
+                      "mipmap-mdpi": (48, 108),
+                      "mipmap-hdpi": (72, 162),
+                      "mipmap-xhdpi": (96, 216),
+                      "mipmap-xxhdpi": (144, 324),
+                      "mipmap-xxxhdpi": (192, 432),
+                  }
+                  for folder, (sz, fg_sz) in sizes.items():
+                      target_dir = os.path.join(res_dir, folder)
+                      os.makedirs(target_dir, exist_ok=True)
+                      icon_resized = icon_img.resize((sz, sz), Image.Resampling.LANCZOS)
+                      icon_resized.save(os.path.join(target_dir, "ic_launcher.png"), "PNG", optimize=True)
+                      icon_resized.save(os.path.join(target_dir, "ic_launcher_round.png"), "PNG", optimize=True)
+
+                      fg_resized = fg_img.resize((fg_sz, fg_sz), Image.Resampling.LANCZOS)
+                      fg_resized.save(os.path.join(target_dir, "ic_launcher_foreground.png"), "PNG", optimize=True)
+
+                  bg_xml = os.path.join(res_dir, "values", "ic_launcher_background.xml")
+                  with open(bg_xml, "w", encoding="utf-8") as f:
+                      f.write('<?xml version="1.0" encoding="utf-8"?>\n<resources>\n    <color name="ic_launcher_background">#258342</color>\n</resources>\n')
+              except Exception as e:
+                  print("Icon generation skipped:", e)
+          PY
+
+      - name: Prepare signing keystore
+        id: signing
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            echo "$KEYSTORE_BASE64" | base64 --decode > "$GITHUB_WORKSPACE/release.keystore"
+            echo "store_password=${KEYSTORE_PASSWORD}" >> "$GITHUB_OUTPUT"
+            echo "key_alias=${KEY_ALIAS}" >> "$GITHUB_OUTPUT"
+            echo "key_password=${KEY_PASSWORD}" >> "$GITHUB_OUTPUT"
+          else
+            PASS="ebirrRelease2026"
+            ALIAS="ebirrkey"
+            keytool -genkeypair -v \
+              -keystore "$GITHUB_WORKSPACE/release.keystore" \
+              -storepass "$PASS" \
+              -keypass "$PASS" \
+              -alias "$ALIAS" \
+              -keyalg RSA -keysize 2048 -validity 10000 \
+              -dname "CN=Ebirr, OU=Mobile, O=Ebirr, L=Addis Ababa, S=AA, C=ET"
+            echo "store_password=${PASS}" >> "$GITHUB_OUTPUT"
+            echo "key_alias=${ALIAS}" >> "$GITHUB_OUTPUT"
+            echo "key_password=${PASS}" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Build signed release APK
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleRelease \
+            -Pandroid.injected.signing.store.file="$GITHUB_WORKSPACE/release.keystore" \
+            -Pandroid.injected.signing.store.password="${{ steps.signing.outputs.store_password }}" \
+            -Pandroid.injected.signing.key.alias="${{ steps.signing.outputs.key_alias }}" \
+            -Pandroid.injected.signing.key.password="${{ steps.signing.outputs.key_password }}"
+          cp app/build/outputs/apk/release/app-release.apk "$GITHUB_WORKSPACE/Ebirr-release.apk"
+          ls -lh "$GITHUB_WORKSPACE/Ebirr-release.apk"
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Ebirr-release-apk
+          path: Ebirr-release.apk
+          retention-days: 30
+
+      - name: Publish APK to GitHub Releases
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: latest
+          name: Ebirr Release APK
+          files: Ebirr-release.apk
+          make_latest: true
+          generate_release_notes: false

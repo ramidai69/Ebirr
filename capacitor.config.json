@@ -1,0 +1,12 @@
+{
+  "appId": "com.ebirr.app",
+  "appName": "Ebirr",
+  "webDir": "dist",
+  "android": {
+    "backgroundColor": "#3fa151",
+    "allowMixedContent": false
+  },
+  "server": {
+    "androidScheme": "https"
+  }
+}
